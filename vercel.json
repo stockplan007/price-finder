@@ -1,0 +1,16 @@
+{
+    "buildCommand": "npm run build",
+    "devCommand": "npm run dev",
+    "installCommand": "npm install",
+    "framework": null,
+    "rewrites": [
+        {
+            "source": "/api/identify",
+            "destination": "/api/identify.js"
+        },
+        {
+            "source": "/api/search",
+            "destination": "/api/search.js"
+        }
+    ]
+}
