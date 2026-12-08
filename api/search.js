@@ -3,7 +3,7 @@
 /**
  * POST /api/search
  * Body: { query: string, country: "IN", currency: "INR" }
- * Returns: { query, currency, requestedCurrency, currencyMismatch, results: [ ... up to 3 ] }
+ * Returns: { query, currency, requestedCurrency, currencyMismatch, results: [ ... up to 6 ] }
  *
  * Provider is chosen with SEARCH_PROVIDER:
  *   "serper"  -> https://serper.dev        (2,500 free credits, one-time)
@@ -16,7 +16,7 @@
 const PROVIDER = (process.env.SEARCH_PROVIDER || "serper").toLowerCase();
 const REQUEST_TIMEOUT_MS = 20_000;
 const CACHE_TTL_MS = 15 * 60 * 1000;
-const MAX_RESULTS = 3;
+const MAX_RESULTS = 6;
 
 const cache = new Map();
 
