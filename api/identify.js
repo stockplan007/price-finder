@@ -126,9 +126,10 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      // A retired or unavailable model returns 404. Try the next model.
-      if (upstream.status !== 404) break;
-      console.warn(`Gemini model ${model} is unavailable; trying the next model.`);
+      // 404 = retired/unavailable model. 5xx = temporary Google outage or
+      // overload. In both cases another model is worth trying.
+      if (![404, 500, 502, 503, 504].includes(upstream.status)) break;
+      console.warn(`Gemini model ${model} returned ${upstream.status}; trying the next model.`);
     }
   } catch (err) {
     console.error("Gemini request failed:", err && err.message);
@@ -165,7 +166,7 @@ module.exports = async function handler(req, res) {
     }
     return send(res, 502, {
       error: "upstream",
-      message: "The image service is unavailable right now. Please try again in a minute."
+      message: "Google's image service is busy right now. Please try again in about a minute."
     });
   }
 
