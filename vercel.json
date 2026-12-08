@@ -1,14 +1,28 @@
 {
-    "framework": null,
-    "outputDirectory": ".",
-    "rewrites": [
-        {
-            "source": "/api/identify",
-            "destination": "/api/identify.js"
-        },
-        {
-            "source": "/api/search",
-            "destination": "/api/search.js"
-        }
-    ]
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 60
+    }
+  },
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/manifest.json",
+      "headers": [
+        { "key": "Content-Type", "value": "application/manifest+json" },
+        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" }
+      ]
+    }
+  ]
 }

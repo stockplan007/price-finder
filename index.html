@@ -1,98 +1,188 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#4a90a4">
-    <title>Price Finder - Find Cheapest Products</title>
-    <link rel="manifest" href="manifest.json">
-    <link rel="icon" href="icons/icon-192.png">
-    <link rel="apple-touch-icon" href="icons/icon-192.png">
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; color: #333; min-height: 100vh; padding: 16px; }
-        .container { max-width: 480px; margin: 0 auto; }
-        header { text-align: center; padding: 24px 0 16px; }
-        .card { background: white; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
-        .btn { width: 100%; padding: 16px; border: none; border-radius: 12px; font-size: 18px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; }
-        .btn-primary { background: #4a90a4; color: white; }
-        .btn-secondary { background: #f0f0f0; color: #555; }
-        .image-preview { width: 100%; height: 200px; object-fit: cover; border-radius: 12px; margin-top: 12px; display: none; }
-        .product-info { background: #f8f9fa; border-radius: 12px; padding: 16px; margin-top: 12px; }
-        .product-info input { width: 100%; padding: 12px; border: 2px solid #dcdfe6; border-radius: 8px; font-size: 16px; }
-        .result-item { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; gap: 12px; box-shadow: 0 1px 8px rgba(0,0,0,0.05); }
-        .result-thumbnail { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; }
-        .result-title { font-size: 14px; font-weight: 600; color: #2c3e50; }
-        .result-price { font-size: 18px; font-weight: 700; color: #e74c3c; }
-        .error-message { background: #fee; border-left: 4px solid #e74c3c; padding: 16px; border-radius: 8px; margin-top: 12px; color: #c00; }
-    </style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Price Finder — Snap it. Compare it. Save.</title>
+  <meta name="description" content="Take a photo of a product and find the 3 cheapest prices across online shops." />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="color-scheme" content="light dark" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Price Finder" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-    <div class="container">
-        <header><h1>🔍 Price Finder</h1></header>
-        <div class="card">
-            <button class="btn btn-secondary" id="openCamera">📸 Take Photo</button>
-            <button class="btn btn-secondary" id="uploadImage">🖼️ Upload Image</button>
-            <input type="file" id="imageInput" accept="image/*" capture="environment" style="display: none;">
-            <img id="imagePreview" class="image-preview" alt="Preview">
+  <div id="offlineBar" class="offline-bar" role="status" hidden>
+    <span aria-hidden="true">⚠</span> You are offline. Connect to the internet to identify products and search prices.
+  </div>
 
-            <div class="product-info" id="productInfo" style="display: none;">
-                <label>Enter Product Name:</label>
-                <input type="text" id="productName" placeholder="e.g. iPhone 15">
-                <button class="btn btn-primary" id="searchBtn" style="margin-top: 12px;">Find Prices</button>
-            </div>
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="10.5" cy="10.5" r="6.5"></circle>
+            <path d="m15.6 15.6 4.4 4.4"></path>
+            <path d="M8.2 10.5h4.6M10.5 8.2v4.6"></path>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1>Price Finder</h1>
+          <p>Snap it. Compare it. Save.</p>
         </div>
-        <div class="card" id="resultsCard" style="display: none;">
-            <div class="results" id="results"></div>
+      </div>
+      <button id="settingsBtn" class="settings-btn" type="button" aria-label="Open settings">
+        <span id="currencyChip">INR</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </header>
+
+    <main class="main">
+      <div id="banner" class="banner" role="alert" hidden>
+        <p id="bannerText"></p>
+        <button id="bannerClose" class="banner-close" type="button" aria-label="Dismiss message">&times;</button>
+      </div>
+
+      <section class="card" aria-labelledby="step1Title">
+        <div class="card-head">
+          <span class="step-badge" aria-hidden="true">1</span>
+          <h2 id="step1Title">Add a photo</h2>
         </div>
-        <div id="messageBox" class="error-message" style="display: none;"></div>
+
+        <div id="dropZone" class="drop-zone">
+          <img id="preview" class="preview" alt="Preview of the product you selected" hidden />
+          <div id="dropPlaceholder" class="drop-placeholder">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"></path>
+              <circle cx="12" cy="13" r="3.4"></circle>
+            </svg>
+            <p>Point at one product in good light,<br />then take a photo or upload one.</p>
+          </div>
+          <button id="clearImageBtn" class="clear-image" type="button" aria-label="Remove photo" hidden>&times;</button>
+        </div>
+
+        <div class="btn-grid">
+          <label class="btn btn-primary" for="cameraInput">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"></path>
+              <circle cx="12" cy="13" r="3.2"></circle>
+            </svg>
+            Take Photo
+          </label>
+          <input id="cameraInput" class="visually-hidden" type="file" accept="image/*" capture="environment" />
+
+          <label class="btn btn-secondary" for="galleryInput">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+              <circle cx="8.5" cy="9.5" r="1.6"></circle>
+              <path d="m21 15-4.5-4.5L8 19"></path>
+            </svg>
+            Upload Image
+          </label>
+          <input id="galleryInput" class="visually-hidden" type="file" accept="image/*" />
+        </div>
+
+        <button id="identifyBtn" class="btn btn-primary btn-block" type="button" disabled>
+          Identify product
+        </button>
+        <p class="hint">Your photo is compressed on your phone before upload. It is sent only to the recognition service, never stored by this app.</p>
+
+        <details class="manual">
+          <summary>No photo? Search by name instead</summary>
+          <form id="manualForm" class="manual-form">
+            <label class="visually-hidden" for="manualQuery">Product name</label>
+            <input id="manualQuery" class="text-input" type="search" placeholder="e.g. Sony WH-1000XM5" autocomplete="off" enterkeyhint="search" />
+            <button class="btn btn-secondary" type="submit">Search</button>
+          </form>
+        </details>
+      </section>
+
+      <section id="productCard" class="card" aria-labelledby="step2Title" hidden>
+        <div class="card-head">
+          <span class="step-badge" aria-hidden="true">2</span>
+          <h2 id="step2Title">Confirm the product</h2>
+        </div>
+
+        <div class="product-summary">
+          <img id="productThumb" class="product-thumb" alt="" />
+          <div class="product-details">
+            <p id="productMeta" class="product-meta"></p>
+            <p id="productConfidence" class="confidence"></p>
+          </div>
+        </div>
+
+        <label class="field-label" for="productName">Product name used for the search</label>
+        <input id="productName" class="text-input" type="text" maxlength="120" autocomplete="off" />
+        <p class="hint">Wrong product? Edit the name. Adding the model number gives the best prices.</p>
+
+        <button id="searchBtn" class="btn btn-primary btn-block" type="button">Find prices</button>
+        <button id="resetBtn" class="btn btn-ghost btn-block" type="button">Start over</button>
+      </section>
+
+      <section id="resultsCard" class="card" aria-labelledby="step3Title" hidden>
+        <div class="card-head">
+          <span class="step-badge" aria-hidden="true">3</span>
+          <h2 id="step3Title">Cheapest prices</h2>
+        </div>
+        <p id="resultsMeta" class="results-meta"></p>
+        <ul id="resultsList" class="results"></ul>
+        <p class="disclaimer">Prices come from Google Shopping through a search API. Prices, stock and delivery can change at any time and may vary by seller, shipping and taxes. Always check the shop page before buying. This app is not affiliated with the shops listed.</p>
+        <button id="newSearchBtn" class="btn btn-ghost btn-block" type="button">Search another product</button>
+      </section>
+
+      <section class="card tips" id="tipsCard">
+        <h2>Tips for best results</h2>
+        <ul>
+          <li>Fill the frame with a single product, in good light.</li>
+          <li>Include the brand or model label when you can.</li>
+          <li>Check the identified name — add the model number if it is missing.</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>Free to use · No account needed · Photos are not stored</p>
+    </footer>
+  </div>
+
+  <div id="loader" class="loader" role="alert" aria-live="assertive" hidden>
+    <div class="loader-box">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loaderText">Working…</p>
+      <button id="loaderCancel" class="btn btn-ghost" type="button">Cancel</button>
     </div>
+  </div>
 
-    <script>
-        const imageInput = document.getElementById('imageInput');
-        const imagePreview = document.getElementById('imagePreview');
-        const productInfo = document.getElementById('productInfo');
-        const searchBtn = document.getElementById('searchBtn');
-        const productName = document.getElementById('productName');
-        const results = document.getElementById('results');
-        const resultsCard = document.getElementById('resultsCard');
+  <dialog id="settingsDialog" class="sheet" aria-labelledby="settingsTitle">
+    <form method="dialog" class="sheet-inner">
+      <h2 id="settingsTitle">Settings</h2>
+      <label class="field-label" for="countrySelect">Country</label>
+      <select id="countrySelect" class="text-input"></select>
+      <label class="field-label" for="currencySelect">Currency</label>
+      <select id="currencySelect" class="text-input"></select>
+      <p class="hint">Your country picks which shops are searched. Changing country resets the currency; you can override it.</p>
+      <button id="installBtn" class="btn btn-secondary btn-block" type="button" hidden>Install app on this phone</button>
+      <div class="sheet-actions">
+        <button class="btn btn-primary" value="done">Done</button>
+      </div>
+      <p class="hint small" id="cacheInfo"></p>
+    </form>
+  </dialog>
 
-        document.getElementById('openCamera').onclick = () => imageInput.click();
-        document.getElementById('uploadImage').onclick = () => imageInput.click();
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-        imageInput.onchange = (e) => {
-            const file = e.target.files[0];
-            if (file) {
-                imagePreview.src = URL.createObjectURL(file);
-                imagePreview.style.display = 'block';
-                productInfo.style.display = 'block';
-            }
-        };
+  <noscript>
+    <p style="padding:24px;font-family:sans-serif">Price Finder needs JavaScript turned on in your browser.</p>
+  </noscript>
 
-        searchBtn.onclick = async () => {
-            const product = productName.value.trim();
-            if (!product) return;
-            results.innerHTML = 'Searching...';
-            resultsCard.style.display = 'block';
-
-            try {
-                const response = await fetch('/api/search', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ product })
-                });
-                const data = await response.json();
-                results.innerHTML = '';
-                data.results.forEach(item => {
-                    const div = document.createElement('div');
-                    div.className = 'result-item';
-                    div.innerHTML = `<img src="${item.thumbnail}" class="result-thumbnail"><div><div class="result-title">${item.title}</div><div class="result-price">${item.price} ${item.currency}</div><a href="${item.link}" target="_blank">View</a></div>`;
-                    results.appendChild(div);
-                });
-            } catch (e) {
-                results.innerHTML = 'Error searching.';
-            }
-        };
-    </script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
