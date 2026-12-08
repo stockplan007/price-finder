@@ -176,14 +176,25 @@ async function searchSerpApi(query, country) {
     throw new ApiError(code, code === "quota" ? 429 : 502, text);
   }
 
-  const list = Array.isArray(data.shopping_results) ? data.shopping_results : [];
+  // Google Shopping responses can use different result groups depending on
+  // the layout Google served. `shopping_results` items expose `product_link`
+  // (not `link`), while `inline_shopping_results` items expose `link`.
+  const list = [];
+  if (Array.isArray(data.shopping_results)) list.push(...data.shopping_results);
+  if (Array.isArray(data.inline_shopping_results)) list.push(...data.inline_shopping_results);
+  if (Array.isArray(data.categorized_shopping_results)) {
+    for (const group of data.categorized_shopping_results) {
+      if (group && Array.isArray(group.shopping_results)) list.push(...group.shopping_results);
+    }
+  }
+
   return list.map((item) => ({
     title: item.title,
     shop: item.source,
-    link: item.link,
+    link: item.link || item.product_link,
     priceText: item.price,
     extractedPrice: typeof item.extracted_price === "number" ? item.extracted_price : undefined,
-    thumbnail: item.thumbnail,
+    thumbnail: item.thumbnail || item.serpapi_thumbnail,
     delivery: item.delivery
   }));
 }
