@@ -4,6 +4,7 @@ const API = { identify: "api/identify", search: "api/search" };
 const STORAGE_KEY = "pricefinder.settings.v1";
 const CACHE_PREFIX = "pricefinder.cache.v1";
 const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
+const RESULT_LIMIT = 6;
 const DEFAULT_SETTINGS = { country: "IN", currency: "INR" };
 
 const COUNTRIES = [
@@ -499,7 +500,7 @@ function renderResults(data) {
   state.lastResults = data;
   els.resultsList.replaceChildren();
 
-  const top = (data.results || []).slice(0, 3);
+  const top = (data.results || []).slice(0, RESULT_LIMIT);
   const highest = top.length > 1 ? Math.max(...top.map((r) => Number(r.price) || 0)) : 0;
 
   top.forEach((item, index) => {
@@ -556,7 +557,7 @@ function renderResults(data) {
     if (index === 0 && highest > Number(item.price)) {
       const save = document.createElement("p");
       save.className = "result-save";
-      save.textContent = `About ${formatMoney(highest - Number(item.price), item.currency)} cheaper than the highest of these 3`;
+      save.textContent = `About ${formatMoney(highest - Number(item.price), item.currency)} cheaper than the highest of these ${top.length}`;
       info.append(save);
     }
 
