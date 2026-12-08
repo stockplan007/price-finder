@@ -8,9 +8,12 @@
  * Uses the Google Gemini API free tier. The key stays on the server.
  */
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+// Gemini 2.5 Flash was retired in December 2026. 3.5 Flash-Lite is its
+// official replacement; the others are fallbacks if a key cannot access it.
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const FALLBACK_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite"];
 const MAX_BASE64_CHARS = 6_000_000; // ~4.5 MB image
-const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 50_000; // Vercel allows 60s, leaving time to reply
 
 const PROMPT = `You identify products in photos for a price-comparison app.
 Look at the main object in the photo and return the requested JSON.
@@ -93,28 +96,39 @@ module.exports = async function handler(req, res) {
   const contents = [{ role: "user", parts: [{ text: PROMPT }, imagePart] }];
 
   let upstream;
-  try {
-    upstream = await callGemini(apiKey, {
-      contents,
-      generationConfig: {
-        temperature: 0.2,
-        maxOutputTokens: 512,
-        responseMimeType: "application/json",
-        responseSchema: RESPONSE_SCHEMA
-      }
-    });
+  let usedModel = GEMINI_MODEL;
 
-    if (upstream.status === 400) {
-      // Some Gemini model versions reject responseSchema. Retry once without it.
-      console.warn("Gemini returned 400; retrying without responseSchema.");
-      upstream = await callGemini(apiKey, {
+  try {
+    const candidates = [...new Set([GEMINI_MODEL, ...FALLBACK_MODELS])];
+
+    for (const model of candidates) {
+      usedModel = model;
+      upstream = await callGemini(apiKey, model, {
         contents,
         generationConfig: {
           temperature: 0.2,
           maxOutputTokens: 512,
-          responseMimeType: "application/json"
+          responseMimeType: "application/json",
+          responseSchema: RESPONSE_SCHEMA
         }
       });
+
+      if (upstream.status === 400) {
+        // Some Gemini model versions reject responseSchema. Retry once without it.
+        console.warn(`Gemini model ${model} returned 400; retrying without responseSchema.`);
+        upstream = await callGemini(apiKey, model, {
+          contents,
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: 512,
+            responseMimeType: "application/json"
+          }
+        });
+      }
+
+      // A retired or unavailable model returns 404. Try the next model.
+      if (upstream.status !== 404) break;
+      console.warn(`Gemini model ${model} is unavailable; trying the next model.`);
     }
   } catch (err) {
     console.error("Gemini request failed:", err && err.message);
@@ -135,6 +149,12 @@ module.exports = async function handler(req, res) {
       return send(res, 429, {
         error: "quota",
         message: "The free Gemini limit has been reached for now. Please try again later, or tomorrow."
+      });
+    }
+    if (status === 404) {
+      return send(res, 502, {
+        error: "model_unavailable",
+        message: "The image model is not available for this API key. In Vercel, set GEMINI_MODEL to gemini-3.5-flash-lite and redeploy."
       });
     }
     if (status === 400 || status === 401 || status === 403) {
@@ -196,17 +216,17 @@ module.exports = async function handler(req, res) {
     product.searchQuery = [product.brand, product.productName, product.model].filter(Boolean).join(" ").trim();
   }
 
-  return send(res, 200, { product });
+  return send(res, 200, { product, model: usedModel });
 };
 
 /* ---------------- helpers ---------------- */
 
-async function callGemini(apiKey, payload) {
+async function callGemini(apiKey, model, payload) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
