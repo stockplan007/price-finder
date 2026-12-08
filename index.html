@@ -9,512 +9,90 @@
     <link rel="icon" href="icons/icon-192.png">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
     <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-            background: linear-gradient(135deg, #f5f7fa 0%, #e4edf5 100%);
-            color: #333;
-            line-height: 1.6;
-            min-height: 100vh;
-        }
-        .container {
-            max-width: 480px;
-            margin: 0 auto;
-            padding: 16px;
-        }
-        header {
-            text-align: center;
-            padding: 24px 0 16px;
-        }
-        header h1 {
-            font-size: 28px;
-            font-weight: 700;
-            color: #2c3e50;
-            margin-bottom: 8px;
-        }
-        .subtitle {
-            color: #7f8c8d;
-            font-size: 14px;
-        }
-        .card {
-            background: white;
-            border-radius: 16px;
-            padding: 20px;
-            margin-bottom: 16px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
-        }
-        .btn {
-            width: 100%;
-            padding: 16px;
-            border: none;
-            border-radius: 12px;
-            font-size: 18px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-        }
-        .btn-primary {
-            background: #4a90a4;
-            color: white;
-        }
-        .btn-primary:hover {
-            background: #357a8c;
-        }
-        .btn-secondary {
-            background: #f0f0f0;
-            color: #555;
-        }
-        .btn-secondary:hover {
-            background: #e0e0e0;
-        }
-        .btn:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-        .btn-group {
-            display: flex;
-            gap: 12px;
-            margin-bottom: 16px;
-        }
-        .btn-group .btn {
-            flex: 1;
-        }
-        .image-preview {
-            width: 100%;
-            height: 200px;
-            object-fit: cover;
-            border-radius: 12px;
-            margin-top: 12px;
-            display: none;
-        }
-        .product-info {
-            background: #f8f9fa;
-            border-radius: 12px;
-            padding: 16px;
-            margin-top: 12px;
-        }
-        .product-name {
-            font-size: 20px;
-            font-weight: 600;
-            margin-bottom: 12px;
-            color: #2c3e50;
-        }
-        .product-name input {
-            width: 100%;
-            padding: 12px;
-            border: 2px solid #dcdfe6;
-            border-radius: 8px;
-            font-size: 16px;
-            transition: border-color 0.2s;
-        }
-        .product-name input:focus {
-            outline: none;
-            border-color: #4a90a4;
-        }
-        .results {
-            margin-top: 8px;
-        }
-        .result-item {
-            background: white;
-            border-radius: 12px;
-            padding: 16px;
-            margin-bottom: 12px;
-            display: flex;
-            gap: 12px;
-            box-shadow: 0 1px 8px rgba(0,0,0,0.05);
-            position: relative;
-        }
-        .result-item:first-child {
-            border: 2px solid #4caf50;
-        }
-        .badge-lowest {
-            position: absolute;
-            top: 16px;
-            right: 16px;
-            background: #4caf50;
-            color: white;
-            padding: 4px 12px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 600;
-        }
-        .result-thumbnail {
-            width: 80px;
-            height: 80px;
-            object-fit: cover;
-            border-radius: 8px;
-        }
-        .result-details {
-            flex: 1;
-        }
-        .result-title {
-            font-size: 14px;
-            font-weight: 600;
-            margin-bottom: 4px;
-            color: #2c3e50;
-            line-height: 1.3;
-        }
-        .result-shop {
-            font-size: 13px;
-            color: #7f8c8d;
-            margin-bottom: 4px;
-        }
-        .result-price {
-            font-size: 18px;
-            font-weight: 700;
-            color: #e74c3c;
-        }
-        .result-link {
-            color: #4a90a4;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: 500;
-            display: inline-block;
-            margin-top: 4px;
-        }
-        .result-link:hover {
-            text-decoration: underline;
-        }
-        .error-message {
-            background: #fee;
-            border-left: 4px solid #e74c3c;
-            padding: 16px;
-            border-radius: 8px;
-            margin-bottom: 16px;
-            color: #c00;
-        }
-        .info-message {
-            background: #e8f4f8;
-            border-left: 4px solid #4a90a4;
-            padding: 16px;
-            border-radius: 8px;
-            margin-bottom: 16px;
-            color: #2c3e50;
-        }
-        .loading {
-            text-align: center;
-            padding: 20px;
-            color: #7f8c8d;
-        }
-        .currency-selector {
-            position: relative;
-            display: inline-block;
-        }
-        .currency-selector select {
-            padding: 8px 12px;
-            border-radius: 8px;
-            border: 2px solid #dcdfe6;
-            background: white;
-            font-size: 14px;
-            cursor: pointer;
-        }
-        footer {
-            text-align: center;
-            padding: 24px 0;
-            color: #9ca3af;
-            font-size: 12px;
-        }
-        @media (max-width: 480px) {
-            .container {
-                padding: 12px;
-            }
-            header h1 {
-                font-size: 24px;
-            }
-            .btn {
-                padding: 14px;
-                font-size: 16px;
-            }
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f7fa; color: #333; min-height: 100vh; padding: 16px; }
+        .container { max-width: 480px; margin: 0 auto; }
+        header { text-align: center; padding: 24px 0 16px; }
+        .card { background: white; border-radius: 16px; padding: 20px; margin-bottom: 16px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        .btn { width: 100%; padding: 16px; border: none; border-radius: 12px; font-size: 18px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 12px; }
+        .btn-primary { background: #4a90a4; color: white; }
+        .btn-secondary { background: #f0f0f0; color: #555; }
+        .image-preview { width: 100%; height: 200px; object-fit: cover; border-radius: 12px; margin-top: 12px; display: none; }
+        .product-info { background: #f8f9fa; border-radius: 12px; padding: 16px; margin-top: 12px; }
+        .product-info input { width: 100%; padding: 12px; border: 2px solid #dcdfe6; border-radius: 8px; font-size: 16px; }
+        .result-item { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; gap: 12px; box-shadow: 0 1px 8px rgba(0,0,0,0.05); }
+        .result-thumbnail { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; }
+        .result-title { font-size: 14px; font-weight: 600; color: #2c3e50; }
+        .result-price { font-size: 18px; font-weight: 700; color: #e74c3c; }
+        .error-message { background: #fee; border-left: 4px solid #e74c3c; padding: 16px; border-radius: 8px; margin-top: 12px; color: #c00; }
     </style>
 </head>
 <body>
     <div class="container">
-        <header>
-            <h1>🔍 Price Finder</h1>
-            <p class="subtitle">Find the cheapest prices for any product</p>
-        </header>
+        <header><h1>🔍 Price Finder</h1></header>
+        <div class="card">
+            <button class="btn btn-secondary" id="openCamera">📸 Take Photo</button>
+            <button class="btn btn-secondary" id="uploadImage">🖼️ Upload Image</button>
+            <input type="file" id="imageInput" accept="image/*" capture="environment" style="display: none;">
+            <img id="imagePreview" class="image-preview" alt="Preview">
 
-        <main>
-            <div class="card">
-                <h2 style="margin-bottom: 12px; font-size: 18px;">Add Product Photo</h2>
-                <div class="btn-group">
-                    <button class="btn btn-secondary" id="openCamera">
-                        <span>📸</span> Take Photo
-                    </button>
-                    <button class="btn btn-secondary" id="uploadImage">
-                        <span>🖼️</span> Upload Image
-                    </button>
-                </div>
-                <input type="file" id="imageInput" accept="image/*" capture="environment" style="display: none;">
-
-                <img id="imagePreview" class="image-preview" alt="Product preview">
-
-                <div class="product-info" id="productInfo" style="display: none;">
-                    <div class="product-name">
-                        <label style="display: block; margin-bottom: 8px; font-weight: 500;">Identified Product</label>
-                        <input type="text" id="productName" placeholder="Edit product name if needed...">
-                    </div>
-                    <button class="btn btn-primary" id="searchBtn" style="margin-top: 12px;">Find Prices</button>
-                </div>
-
-                <div id="statusMessage" style="margin-top: 12px;"></div>
+            <div class="product-info" id="productInfo" style="display: none;">
+                <label>Enter Product Name:</label>
+                <input type="text" id="productName" placeholder="e.g. iPhone 15">
+                <button class="btn btn-primary" id="searchBtn" style="margin-top: 12px;">Find Prices</button>
             </div>
-
-            <div class="card" id="resultsCard" style="display: none;">
-                <h2 style="margin-bottom: 12px; font-size: 18px;">💰 Cheapest Prices</h2>
-                <div id="currencySelector" class="currency-selector" style="display: inline-block;">
-                    <select id="currencySelect">
-                        <option value="INR">🇮🇳 INR (Default)</option>
-                        <option value="USD">🇺🇸 USD</option>
-                        <option value="EUR">🇪🇺 EUR</option>
-                        <option value="GBP">🇬🇧 GBP</option>
-                        <option value="CAD">🇨🇦 CAD</option>
-                        <option value="AUD">🇦🇺 AUD</option>
-                    </select>
-                </div>
-                <div class="results" id="results"></div>
-            </div>
-
-            <div id="messageBox" class="info-message" style="display: none;"></div>
-        </main>
-
-        <footer>
-            Price Finder - Free Tier PWA | Max 100 searches/month
-        </footer>
+        </div>
+        <div class="card" id="resultsCard" style="display: none;">
+            <div class="results" id="results"></div>
+        </div>
+        <div id="messageBox" class="error-message" style="display: none;"></div>
     </div>
 
     <script>
-        let currentImage = null;
-        let identifiedProduct = '';
-        let currentCurrency = 'INR';
-
         const imageInput = document.getElementById('imageInput');
         const imagePreview = document.getElementById('imagePreview');
         const productInfo = document.getElementById('productInfo');
-        const productName = document.getElementById('productName');
         const searchBtn = document.getElementById('searchBtn');
-        const resultsCard = document.getElementById('resultsCard');
+        const productName = document.getElementById('productName');
         const results = document.getElementById('results');
-        const currencySelect = document.getElementById('currencySelect');
-        const messageBox = document.getElementById('messageBox');
-        const statusMessage = document.getElementById('statusMessage');
+        const resultsCard = document.getElementById('resultsCard');
 
-        // Open camera
-        document.getElementById('openCamera').addEventListener('click', () => {
-            imageInput.capture = 'environment';
-            imageInput.click();
-        });
+        document.getElementById('openCamera').onclick = () => imageInput.click();
+        document.getElementById('uploadImage').onclick = () => imageInput.click();
 
-        // Open file picker
-        document.getElementById('uploadImage').addEventListener('click', () => {
-            imageInput.capture = 'environment';
-            imageInput.click();
-        });
-
-        // Handle image selection
-        imageInput.addEventListener('change', handleImageSelect);
-
-        function handleImageSelect(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-
-            if (!file.type.startsWith('image/')) {
-                showError('Please select a valid image file');
-                return;
+        imageInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                imagePreview.src = URL.createObjectURL(file);
+                imagePreview.style.display = 'block';
+                productInfo.style.display = 'block';
             }
+        };
 
-            // Resize and compress image
-            const img = new Image();
-            img.onload = function() {
-                const canvas = document.createElement('canvas');
-                const MAX_WIDTH = 800;
-                const scale = Math.min(MAX_WIDTH / img.width, 1);
-                canvas.width = img.width * scale;
-                canvas.height = img.height * scale;
-
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-                canvas.toBlob(function(blob) {
-                    currentImage = blob;
-                    URL.revokeObjectURL(img.src);
-                    showImagePreview(URL.createObjectURL(blob));
-                }, 'image/jpeg', 0.8);
-            };
-            img.src = URL.createObjectURL(file);
-        }
-
-        function showImagePreview(url) {
-            imagePreview.src = url;
-            imagePreview.style.display = 'block';
-            productInfo.style.display = 'block';
-            currentImage = URL.createObjectURL(currentImage);
-
-            // Identify product
-            identifyProduct(currentImage);
-        }
-
-        async function identifyProduct(imageData) {
-            statusMessage.innerHTML = '<div class="loading">🔍 Identifying product from image...</div>';
-
-            try {
-                const response = await fetch('/api/identify', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        image: await blobToBase64(imageData)
-                    })
-                });
-
-                const data = await response.json();
-
-                if (data.success) {
-                    identifiedProduct = data.product;
-                    productName.value = data.product;
-                    statusMessage.innerHTML = '';
-                } else {
-                    showError(data.error || 'Could not identify product from image');
-                }
-            } catch (error) {
-                showError('Error identifying product: ' + error.message);
-            }
-        }
-
-        function blobToBase64(blob) {
-            return new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result);
-                reader.onerror = reject;
-                reader.readAsDataURL(blob);
-            });
-        }
-
-        searchBtn.addEventListener('click', searchPrices);
-
-        async function searchPrices() {
-            const productNameText = productName.value.trim();
-            if (!productNameText) {
-                showError('Please enter a product name');
-                return;
-            }
-
-            resultsCard.style.display = 'none';
-            messageBox.style.display = 'none';
-            statusMessage.innerHTML = '<div class="loading">🔎 Searching for best prices...</div>';
+        searchBtn.onclick = async () => {
+            const product = productName.value.trim();
+            if (!product) return;
+            results.innerHTML = 'Searching...';
+            resultsCard.style.display = 'block';
 
             try {
                 const response = await fetch('/api/search', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        product: productNameText,
-                        currency: currentCurrency
-                    })
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ product })
                 });
-
                 const data = await response.json();
-
-                if (data.success) {
-                    displayResults(data.results);
-                } else {
-                    showError(data.error || 'No results found');
-                }
-            } catch (error) {
-                if (error.message.includes('Failed to fetch')) {
-                    showError('No internet connection. Please check your network.');
-                } else {
-                    showError('Error searching prices: ' + error.message);
-                }
+                results.innerHTML = '';
+                data.results.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'result-item';
+                    div.innerHTML = `<img src="${item.thumbnail}" class="result-thumbnail"><div><div class="result-title">${item.title}</div><div class="result-price">${item.price} ${item.currency}</div><a href="${item.link}" target="_blank">View</a></div>`;
+                    results.appendChild(div);
+                });
+            } catch (e) {
+                results.innerHTML = 'Error searching.';
             }
-        }
-
-        function displayResults(results) {
-            resultsCard.style.display = 'block';
-            results.innerHTML = '';
-
-            results.forEach((item, index) => {
-                const div = document.createElement('div');
-                div.className = 'result-item';
-                if (index === 0) {
-                    div.innerHTML = `
-                        <span class="badge-lowest">Lowest Price</span>
-                        <img src="${item.thumbnail}" class="result-thumbnail" alt="Product">
-                        <div class="result-details">
-                            <div class="result-title">${escapeHtml(item.title)}</div>
-                            <div class="result-shop">${escapeHtml(item.shop)}</div>
-                            <div class="result-price">${item.price} ${item.currency}</div>
-                            <a href="${item.link}" target="_blank" class="result-link">View on ${escapeHtml(item.shop)} →</a>
-                        </div>
-                    `;
-                } else {
-                    div.innerHTML = `
-                        <img src="${item.thumbnail}" class="result-thumbnail" alt="Product">
-                        <div class="result-details">
-                            <div class="result-title">${escapeHtml(item.title)}</div>
-                            <div class="result-shop">${escapeHtml(item.shop)}</div>
-                            <div class="result-price">${item.price} ${item.currency}</div>
-                            <a href="${item.link}" target="_blank" class="result-link">View on ${escapeHtml(item.shop)} →</a>
-                        </div>
-                    `;
-                }
-                results.appendChild(div);
-            });
-
-            statusMessage.innerHTML = '';
-        }
-
-        function showError(message) {
-            messageBox.className = 'error-message';
-            messageBox.textContent = message;
-            messageBox.style.display = 'block';
-            statusMessage.innerHTML = '';
-            resultsCard.style.display = 'none';
-        }
-
-        function escapeHtml(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
-        }
-
-        currencySelect.addEventListener('change', () => {
-            currentCurrency = currencySelect.value;
-            if (identifiedProduct) {
-                showInfo('Searching with ' + currentCurrency + ' currency...');
-                setTimeout(() => searchPrices(), 500);
-            }
-        });
-
-        function showInfo(message) {
-            messageBox.className = 'info-message';
-            messageBox.textContent = message;
-            messageBox.style.display = 'block';
-            setTimeout(() => {
-                messageBox.style.display = 'none';
-            }, 3000);
-        }
-
-        // Reset for new search
-        function resetSearch() {
-            currentImage = null;
-            imagePreview.style.display = 'none';
-            productInfo.style.display = 'none';
-            resultsCard.style.display = 'none';
-            imageInput.value = '';
-        }
+        };
     </script>
 </body>
 </html>
