@@ -11,14 +11,48 @@
  *
  * Keys stay on the server. Google Shopping is queried through these APIs,
  * so no shop is scraped directly.
+ *
+ * With SerpApi, Amazon is queried as a second source (engine=amazon) for
+ * countries that have an Amazon storefront, and its offers are merged with
+ * the Google Shopping offers. Amazon only appears in the top 6 if it has an
+ * offer for the product, so one Amazon offer is always kept when available.
  */
 
 const PROVIDER = (process.env.SEARCH_PROVIDER || "serper").toLowerCase();
 const REQUEST_TIMEOUT_MS = 20_000;
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const MAX_RESULTS = 6;
+const MAX_PER_SHOP = 2;
 
 const cache = new Map();
+
+// Country code -> Amazon storefront. Countries without an Amazon store are
+// simply searched through Google Shopping only.
+const AMAZON_DOMAINS = {
+  US: "amazon.com",
+  CA: "amazon.ca",
+  MX: "amazon.com.mx",
+  BR: "amazon.com.br",
+  GB: "amazon.co.uk",
+  IE: "amazon.ie",
+  DE: "amazon.de",
+  FR: "amazon.fr",
+  IT: "amazon.it",
+  ES: "amazon.es",
+  NL: "amazon.nl",
+  BE: "amazon.com.be",
+  SE: "amazon.se",
+  PL: "amazon.pl",
+  TR: "amazon.com.tr",
+  IN: "amazon.in",
+  JP: "amazon.co.jp",
+  AU: "amazon.com.au",
+  SG: "amazon.sg",
+  AE: "amazon.ae",
+  SA: "amazon.sa",
+  EG: "amazon.eg",
+  CN: "amazon.cn"
+};
 
 const CURRENCY_CODES = [
   "INR", "USD", "EUR", "GBP", "JPY", "KRW", "CNY", "AUD", "CAD", "SGD",
@@ -62,10 +96,31 @@ module.exports = async function handler(req, res) {
   }
 
   let rawItems = [];
+  const sources = { googleShopping: 0, amazon: 0 };
   try {
-    rawItems = PROVIDER === "serpapi"
-      ? await searchSerpApi(query, country)
-      : await searchSerper(query, country);
+    if (PROVIDER === "serpapi") {
+      const amazonDomain = AMAZON_DOMAINS[country];
+      const tasks = [searchSerpApi(query, country)];
+      if (amazonDomain) tasks.push(searchAmazon(query, amazonDomain));
+
+      const settled = await Promise.allSettled(tasks);
+
+      // Google Shopping is required. If it fails, report the provider error.
+      if (settled[0].status === "rejected") throw settled[0].reason;
+      rawItems = settled[0].value;
+      sources.googleShopping = rawItems.length;
+
+      // Amazon is a bonus source: if it fails, keep the Google results.
+      if (settled[1] && settled[1].status === "fulfilled") {
+        rawItems = rawItems.concat(settled[1].value);
+        sources.amazon = settled[1].value.length;
+      } else if (settled[1]) {
+        console.error("Amazon search skipped:", settled[1].reason && settled[1].reason.message);
+      }
+    } else {
+      rawItems = await searchSerper(query, country);
+      sources.googleShopping = rawItems.length;
+    }
   } catch (err) {
     if (err instanceof ApiError) {
       console.error("Search provider error:", err.code, err.detail || "");
@@ -90,6 +145,7 @@ module.exports = async function handler(req, res) {
     currencyMismatch: selection.mismatch,
     resultCount: selection.results.length,
     results: selection.results,
+    sources,
     fetchedAt: new Date().toISOString()
   };
 
@@ -139,7 +195,8 @@ async function searchSerper(query, country) {
     link: item.link,
     priceText: item.price,
     thumbnail: item.imageUrl || item.thumbnail,
-    delivery: item.delivery
+    delivery: item.delivery,
+    source: "google_shopping"
   }));
 }
 
@@ -195,8 +252,48 @@ async function searchSerpApi(query, country) {
     priceText: item.price,
     extractedPrice: typeof item.extracted_price === "number" ? item.extracted_price : undefined,
     thumbnail: item.thumbnail || item.serpapi_thumbnail,
-    delivery: item.delivery
+    delivery: item.delivery,
+    source: "google_shopping"
   }));
+}
+
+async function searchAmazon(query, amazonDomain) {
+  const key = process.env.SERPAPI_API_KEY;
+  if (!key) return [];
+
+  const url = new URL("https://serpapi.com/search.json");
+  url.searchParams.set("engine", "amazon");
+  url.searchParams.set("amazon_domain", amazonDomain);
+  url.searchParams.set("k", query);
+  url.searchParams.set("api_key", key);
+
+  const upstream = await requestJson(url.toString(), { method: "GET" });
+  const data = upstream.data || {};
+  if (!upstream.ok || data.error) {
+    const text = String(data.error || `HTTP ${upstream.status}`);
+    const code = /api key|invalid/i.test(text) ? "auth" : /run out|limit|plan/i.test(text) ? "quota" : "upstream";
+    throw new ApiError(code, code === "quota" ? 429 : 502, text);
+  }
+
+  const list = Array.isArray(data.organic_results) ? data.organic_results : [];
+  // "amazon.in" -> "Amazon.in", "amazon.co.uk" -> "Amazon.co.uk"
+  const shop = "Amazon" + amazonDomain.slice("amazon".length);
+
+  return list.map((item) => {
+    const asin = cleanText(item.asin, 20);
+    const link = cleanUrl(item.link_clean) || (asin ? `https://www.${amazonDomain}/dp/${asin}` : "");
+    return {
+      title: item.title,
+      shop,
+      link,
+      priceText: item.price,
+      extractedPrice: typeof item.extracted_price === "number" ? item.extracted_price : undefined,
+      thumbnail: item.thumbnail,
+      delivery: Array.isArray(item.delivery) ? item.delivery[0] : item.delivery,
+      asin,
+      source: "amazon"
+    };
+  });
 }
 
 /* ---------------- normalization ---------------- */
@@ -211,15 +308,18 @@ function normalizeResults(rawItems, fallbackCurrency) {
     const link = cleanUrl(raw.link);
     if (!link) continue;
 
-    const dedupeKey = link.split("#")[0];
-    if (seen.has(dedupeKey)) continue;
+    // Collapse tracking-link variants of the same Amazon listing onto its ASIN.
+    const asin = amazonAsin(link) || cleanText(raw.asin, 20);
+    const keys = [link.split("#")[0]];
+    if (asin) keys.push("asin:" + asin.toUpperCase());
+    if (keys.some((key) => seen.has(key))) continue;
 
     const title = cleanText(raw.title, 160);
     const priceText = cleanText(raw.priceText, 40);
     const parsed = parsePrice(priceText, raw.extractedPrice, fallbackCurrency);
     if (!parsed || !parsed.value) continue;
 
-    seen.add(dedupeKey);
+    for (const key of keys) seen.add(key);
 
     out.push({
       title: title || "Product",
@@ -229,7 +329,8 @@ function normalizeResults(rawItems, fallbackCurrency) {
       priceText,
       link,
       thumbnail: cleanUrl(raw.thumbnail),
-      delivery: cleanText(raw.delivery, 60)
+      delivery: cleanText(raw.delivery, 60),
+      source: cleanText(raw.source, 20)
     });
   }
 
@@ -255,7 +356,64 @@ function pickCurrency(items, requestedCurrency) {
   }
 
   pool.sort((a, b) => a.price - b.price);
-  return { results: pool.slice(0, MAX_RESULTS), currency, mismatch };
+
+  // The same listing often appears several times with different tracking links.
+  const unique = dedupeOffers(pool);
+
+  // Prefer variety across shops, then fill the remaining slots.
+  const picked = [];
+  const perShop = new Map();
+  for (const item of unique) {
+    if (picked.length >= MAX_RESULTS) break;
+    const count = perShop.get(item.shop) || 0;
+    if (count >= MAX_PER_SHOP) continue;
+    perShop.set(item.shop, count + 1);
+    picked.push(item);
+  }
+  if (picked.length < MAX_RESULTS) {
+    for (const item of unique) {
+      if (picked.length >= MAX_RESULTS) break;
+      if (!picked.includes(item)) picked.push(item);
+    }
+  }
+
+  // Amazon is a separate source, so keep its cheapest offer visible even when
+  // it is not among the six cheapest Google Shopping offers.
+  const cheapestAmazon = unique.find(isAmazonOffer);
+  if (cheapestAmazon && !picked.includes(cheapestAmazon)) {
+    if (picked.length >= MAX_RESULTS) picked.pop();
+    picked.push(cheapestAmazon);
+  }
+
+  picked.sort((a, b) => a.price - b.price);
+  return { results: picked, currency, mismatch };
+}
+
+function dedupeOffers(items) {
+  const out = [];
+  const seen = new Set();
+
+  for (const item of items) {
+    const key = `${item.shop.toLowerCase()}|${item.price}|${titleKey(item.title)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+
+  return out;
+}
+
+function titleKey(title) {
+  return String(title || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 80);
+}
+
+function isAmazonOffer(item) {
+  return /^amazon\b/i.test(item.shop) || /(^|\.)amazon\./i.test(hostname(item.link));
+}
+
+function amazonAsin(link) {
+  const match = String(link).match(/\/(?:dp|gp\/product)\/([A-Z0-9]{10})(?:[/?#]|$)/i);
+  return match ? match[1].toUpperCase() : "";
 }
 
 /* ---------------- price parsing ---------------- */
