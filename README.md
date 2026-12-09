@@ -42,6 +42,8 @@ the Google Shopping offers, and the whole list is sorted by price. Because Amazo
 more expensive than the six cheapest Google offers, one Amazon offer is always kept in
 the list when Amazon sells the product, so you can compare it directly. A few offers
 per shop are shown at most, which keeps the list from being six links to the same store.
+Amazon titles are also checked against the product name, so cheap accessories such as
+"earpads for Sony WH-1000XM5" are not shown as if they were the product itself.
 
 ### What happens when you hit the free limits
 
