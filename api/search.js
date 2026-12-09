@@ -481,7 +481,7 @@ function dropPriceOutliers(items) {
 }
 
 function titleKey(title) {
-  return String(title || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 80);
+  return String(title || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 40);
 }
 
 function isAmazonOffer(item) {
