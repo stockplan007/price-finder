@@ -189,15 +189,18 @@ async function searchSerper(query, country) {
 
   const data = upstream.data || {};
   const list = Array.isArray(data.shopping) ? data.shopping : [];
-  return list.map((item) => ({
-    title: item.title,
-    shop: item.source,
-    link: item.link,
-    priceText: item.price,
-    thumbnail: item.imageUrl || item.thumbnail,
-    delivery: item.delivery,
-    source: "google_shopping"
-  }));
+  const queryTokens = relevanceTokens(query);
+  return list
+    .filter((item) => isRelevantTitle(item.title, queryTokens, 0.5))
+    .map((item) => ({
+      title: item.title,
+      shop: item.source,
+      link: item.link,
+      priceText: item.price,
+      thumbnail: item.imageUrl || item.thumbnail,
+      delivery: item.delivery,
+      source: "google_shopping"
+    }));
 }
 
 async function searchSerpApi(query, country) {
@@ -245,16 +248,19 @@ async function searchSerpApi(query, country) {
     }
   }
 
-  return list.map((item) => ({
-    title: item.title,
-    shop: item.source,
-    link: item.link || item.product_link,
-    priceText: item.price,
-    extractedPrice: typeof item.extracted_price === "number" ? item.extracted_price : undefined,
-    thumbnail: item.thumbnail || item.serpapi_thumbnail,
-    delivery: item.delivery,
-    source: "google_shopping"
-  }));
+  const queryTokens = relevanceTokens(query);
+  return list
+    .filter((item) => isRelevantTitle(item.title, queryTokens, 0.5))
+    .map((item) => ({
+      title: item.title,
+      shop: item.source,
+      link: item.link || item.product_link,
+      priceText: item.price,
+      extractedPrice: typeof item.extracted_price === "number" ? item.extracted_price : undefined,
+      thumbnail: item.thumbnail || item.serpapi_thumbnail,
+      delivery: item.delivery,
+      source: "google_shopping"
+    }));
 }
 
 async function searchAmazon(query, amazonDomain) {
@@ -281,7 +287,7 @@ async function searchAmazon(query, amazonDomain) {
   const queryTokens = relevanceTokens(query);
 
   return list
-    .filter((item) => isRelevantAmazonTitle(item.title, queryTokens))
+    .filter((item) => isRelevantTitle(item.title, queryTokens, 0.6))
     .map((item) => {
       const asin = cleanText(item.asin, 20);
       const link = cleanUrl(item.link_clean) || (asin ? `https://www.${amazonDomain}/dp/${asin}` : "");
@@ -299,7 +305,7 @@ async function searchAmazon(query, amazonDomain) {
     });
 }
 
-// Amazon search matches any listing that mentions the model, including cheap
+// Shopping search matches any listing that mentions the model, including cheap
 // accessories ("Earpads for Sony WH-1000XM5"). Keep only listings whose title
 // covers the query and drop accessory words the user did not ask for.
 const RELEVANCE_STOPWORDS = new Set([
@@ -326,8 +332,9 @@ function relevanceTokens(text) {
     .filter((token) => token && !RELEVANCE_STOPWORDS.has(token));
 }
 
-function isRelevantAmazonTitle(title, queryTokens) {
+function isRelevantTitle(title, queryTokens, minCoverage) {
   if (!queryTokens.length) return true;
+  const threshold = typeof minCoverage === "number" ? minCoverage : 0.6;
 
   const titleTokens = relevanceTokens(title);
   if (!titleTokens.length) return false;
@@ -344,7 +351,7 @@ function isRelevantAmazonTitle(title, queryTokens) {
   for (const token of queryTokens) {
     if (titleSet.has(token) || (token.length >= 4 && flatTitle.includes(token))) matched += 1;
   }
-  if (matched / queryTokens.length < 0.6) return false;
+  if (matched / queryTokens.length < threshold) return false;
 
   // The longest token is usually the brand or model number, so it must match.
   const key = queryTokens.reduce((a, b) => (b.length > a.length ? b : a), "");
@@ -411,7 +418,7 @@ function pickCurrency(items, requestedCurrency) {
   }
 
   pool.sort((a, b) => a.price - b.price);
-  pool = dropAmazonOutliers(pool);
+  pool = dropPriceOutliers(pool);
 
   // The same listing often appears several times with different tracking links.
   const unique = dedupeOffers(pool);
@@ -459,19 +466,18 @@ function dedupeOffers(items) {
   return out;
 }
 
-// Amazon search sometimes returns accessories even when the title mentions the
-// model. If an Amazon offer costs less than a quarter of the median Google
-// Shopping offer, it is almost certainly a part or a case, not the product.
-function dropAmazonOutliers(items) {
-  const googlePrices = items
-    .filter((item) => item.source !== "amazon")
-    .map((item) => item.price)
-    .sort((a, b) => a - b);
-  if (googlePrices.length < 3) return items;
+// A listing far below the median price is usually an accessory, a knock-off or
+// a stale "from" price. Ignore offers below 35% of the median, but only when
+// enough offers remain to compare.
+function dropPriceOutliers(items) {
+  if (items.length < 4) return items;
 
-  const median = googlePrices[Math.floor(googlePrices.length / 2)];
-  const floor = median * 0.25;
-  return items.filter((item) => item.source !== "amazon" || item.price >= floor);
+  const prices = items.map((item) => item.price).sort((a, b) => a - b);
+  const median = prices[Math.floor(prices.length / 2)];
+  const floor = median * 0.35;
+  const kept = items.filter((item) => item.price >= floor);
+
+  return kept.length >= 3 ? kept : items;
 }
 
 function titleKey(title) {
