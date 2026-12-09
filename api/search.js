@@ -278,22 +278,76 @@ async function searchAmazon(query, amazonDomain) {
   const list = Array.isArray(data.organic_results) ? data.organic_results : [];
   // "amazon.in" -> "Amazon.in", "amazon.co.uk" -> "Amazon.co.uk"
   const shop = "Amazon" + amazonDomain.slice("amazon".length);
+  const queryTokens = relevanceTokens(query);
 
-  return list.map((item) => {
-    const asin = cleanText(item.asin, 20);
-    const link = cleanUrl(item.link_clean) || (asin ? `https://www.${amazonDomain}/dp/${asin}` : "");
-    return {
-      title: item.title,
-      shop,
-      link,
-      priceText: item.price,
-      extractedPrice: typeof item.extracted_price === "number" ? item.extracted_price : undefined,
-      thumbnail: item.thumbnail,
-      delivery: Array.isArray(item.delivery) ? item.delivery[0] : item.delivery,
-      asin,
-      source: "amazon"
-    };
-  });
+  return list
+    .filter((item) => isRelevantAmazonTitle(item.title, queryTokens))
+    .map((item) => {
+      const asin = cleanText(item.asin, 20);
+      const link = cleanUrl(item.link_clean) || (asin ? `https://www.${amazonDomain}/dp/${asin}` : "");
+      return {
+        title: item.title,
+        shop,
+        link,
+        priceText: item.price,
+        extractedPrice: typeof item.extracted_price === "number" ? item.extracted_price : undefined,
+        thumbnail: item.thumbnail,
+        delivery: Array.isArray(item.delivery) ? item.delivery[0] : item.delivery,
+        asin,
+        source: "amazon"
+      };
+    });
+}
+
+// Amazon search matches any listing that mentions the model, including cheap
+// accessories ("Earpads for Sony WH-1000XM5"). Keep only listings whose title
+// covers the query and drop accessory words the user did not ask for.
+const RELEVANCE_STOPWORDS = new Set([
+  "for", "with", "and", "the", "of", "in", "on", "by", "to", "a", "an",
+  "new", "latest", "original", "official", "series", "gen", "generation"
+]);
+
+const ACCESSORY_WORDS = new Set([
+  "case", "cover", "pouch", "sleeve", "skin", "protector", "screen",
+  "tempered", "glass", "earpad", "earpads", "earpad", "cushion", "pads",
+  "pad", "cable", "cord", "charger", "adapter", "dock", "stand", "mount",
+  "holder", "bracket", "strap", "band", "replacement", "compatible",
+  "sticker", "decal", "manual", "box", "lens", "filter", "tripod",
+  "cleaning", "remote"
+]);
+
+function relevanceTokens(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter((token) => token && !RELEVANCE_STOPWORDS.has(token));
+}
+
+function isRelevantAmazonTitle(title, queryTokens) {
+  if (!queryTokens.length) return true;
+
+  const titleTokens = relevanceTokens(title);
+  if (!titleTokens.length) return false;
+
+  const querySet = new Set(queryTokens);
+  const titleSet = new Set(titleTokens);
+  const flatTitle = titleTokens.join("");
+
+  for (const token of titleTokens) {
+    if (ACCESSORY_WORDS.has(token) && !querySet.has(token)) return false;
+  }
+
+  let matched = 0;
+  for (const token of queryTokens) {
+    if (titleSet.has(token) || (token.length >= 4 && flatTitle.includes(token))) matched += 1;
+  }
+  if (matched / queryTokens.length < 0.6) return false;
+
+  // The longest token is usually the brand or model number, so it must match.
+  const key = queryTokens.reduce((a, b) => (b.length > a.length ? b : a), "");
+  return titleSet.has(key) || flatTitle.includes(key);
 }
 
 /* ---------------- normalization ---------------- */
