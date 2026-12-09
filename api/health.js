@@ -19,7 +19,7 @@ module.exports = function handler(req, res) {
     geminiKeySet: Boolean(process.env.GEMINI_API_KEY),
     searchKeySet: Boolean(process.env[searchKeyName]),
     searchKeyName,
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+    model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
     time: new Date().toISOString()
   }));
 };
