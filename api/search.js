@@ -309,11 +309,12 @@ const RELEVANCE_STOPWORDS = new Set([
 
 const ACCESSORY_WORDS = new Set([
   "case", "cover", "pouch", "sleeve", "skin", "protector", "screen",
-  "tempered", "glass", "earpad", "earpads", "earpad", "cushion", "pads",
-  "pad", "cable", "cord", "charger", "adapter", "dock", "stand", "mount",
+  "tempered", "glass", "earpad", "earpads", "cushion", "pads", "pad",
+  "cable", "cord", "charger", "adapter", "dock", "stand", "mount",
   "holder", "bracket", "strap", "band", "replacement", "compatible",
   "sticker", "decal", "manual", "box", "lens", "filter", "tripod",
-  "cleaning", "remote"
+  "cleaning", "remote", "hinge", "repair", "kit", "screw", "screws",
+  "shell", "housing", "frame", "tools", "battery"
 ]);
 
 function relevanceTokens(text) {
@@ -410,6 +411,7 @@ function pickCurrency(items, requestedCurrency) {
   }
 
   pool.sort((a, b) => a.price - b.price);
+  pool = dropAmazonOutliers(pool);
 
   // The same listing often appears several times with different tracking links.
   const unique = dedupeOffers(pool);
@@ -455,6 +457,21 @@ function dedupeOffers(items) {
   }
 
   return out;
+}
+
+// Amazon search sometimes returns accessories even when the title mentions the
+// model. If an Amazon offer costs less than a quarter of the median Google
+// Shopping offer, it is almost certainly a part or a case, not the product.
+function dropAmazonOutliers(items) {
+  const googlePrices = items
+    .filter((item) => item.source !== "amazon")
+    .map((item) => item.price)
+    .sort((a, b) => a - b);
+  if (googlePrices.length < 3) return items;
+
+  const median = googlePrices[Math.floor(googlePrices.length / 2)];
+  const floor = median * 0.25;
+  return items.filter((item) => item.source !== "amazon" || item.price >= floor);
 }
 
 function titleKey(title) {
