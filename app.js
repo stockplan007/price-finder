@@ -2,7 +2,7 @@
 const API = { identify: "api/identify", search: "api/search" };
 
 const STORAGE_KEY = "pricefinder.settings.v1";
-const CACHE_PREFIX = "pricefinder.cache.v1";
+const CACHE_PREFIX = "pricefinder.cache.v2";
 const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
 const RESULT_LIMIT = 6;
 const DEFAULT_SETTINGS = { country: "IN", currency: "INR" };
@@ -467,7 +467,7 @@ async function search(query) {
   }
 
   hideBanner();
-  setLoading(true, "Searching shops for the best prices…");
+  setLoading(true, "Searching shops and Amazon for the best prices…");
   try {
     const data = await postJSON(API.search, {
       query: q,
@@ -582,7 +582,7 @@ function renderResults(data) {
   els.tipsCard.hidden = true;
   const count = top.length;
   const source = data.cached ? "cached result" : "just now";
-  els.resultsMeta.textContent = `${count} shop${count === 1 ? "" : "s"} for “${data.query}” · prices in ${data.currency} · ${source}`;
+  els.resultsMeta.textContent = `${count} offer${count === 1 ? "" : "s"} for “${data.query}” · prices in ${data.currency} · ${source}`;
   els.resultsCard.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 

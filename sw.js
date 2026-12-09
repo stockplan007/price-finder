@@ -1,7 +1,7 @@
 /* Price Finder service worker
  * Bump VERSION whenever you change index.html, styles.css, app.js or icons.
  */
-const VERSION = "v1.1.0";
+const VERSION = "v1.2.0";
 const SHELL_CACHE = `pf-shell-${VERSION}`;
 const RUNTIME_CACHE = `pf-runtime-${VERSION}`;
 

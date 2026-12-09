@@ -1,7 +1,7 @@
-# Price Finder — free PWA that finds the 3 cheapest prices from a photo
+# Price Finder — free PWA that finds the 6 cheapest prices from a photo
 
 Take a photo (or upload one) of a product. The app identifies it, lets you fix the
-name, searches Google Shopping, and shows the 3 cheapest offers with shop, price,
+name, searches Google Shopping, and shows the 6 cheapest offers with shop, price,
 thumbnail and a link.
 
 - **Front end:** plain HTML + CSS + JavaScript (no build step)
@@ -15,9 +15,9 @@ thumbnail and a link.
 
 | Job | Choice | Free tier | Trade-offs |
 |---|---|---|---|
-| Recognise the product in a photo | **Google Gemini API — `gemini-2.5-flash`** (Google AI Studio) | Free tier, no credit card. Roughly 10 requests/minute and a few hundred requests/day (Google changes these numbers). | Very good at reading brands/models, but not perfect. Free-tier inputs may be used by Google to improve products. Quota is small. |
+| Recognise the product in a photo | **Google Gemini API — `gemini-3.5-flash-lite`** (Google AI Studio) | Free tier, no credit card. Roughly 10 requests/minute and a few hundred requests/day (Google changes these numbers). | Very good at reading brands/models, but not perfect. Free-tier inputs may be used by Google to improve products. Quota is small. |
 | Find prices | **Serper.dev** Google Shopping endpoint | 2,500 free credits, **one-time** (about 2,500 searches) | Real Google Shopping results, simple REST API. Credits do not refill monthly. This is third-party access to Google results, so check Serper's and Google's terms for your use. |
-| Alternative price API | **SerpApi** Google Shopping | 100 searches/month, renews monthly | Fewer searches but they renew; slower and pricier paid plans. Switch with one environment variable. |
+| Alternative price API | **SerpApi** Google Shopping **+ Amazon** | 100 searches/month, renews monthly | Fewer searches but they renew, and it is the only option here that also queries Amazon. Each uncached search uses **2 searches** (Google Shopping + Amazon), so the 100 free searches cover about 50 product searches. Switch with one environment variable. |
 | Hosting | **Vercel Hobby** | Free static hosting + serverless functions | Free plan is for personal, non-commercial projects. Generous limits for one person. |
 
 **Why this stack:** Gemini is the most accurate *free* image-understanding API that
@@ -32,9 +32,16 @@ is simpler and more honest.
 Hugging Face inference. They are cheaper at scale but less accurate at reading small
 model numbers, so this project uses Gemini.
 
-**What "3 cheapest" means here:** the 3 cheapest offers returned by Google Shopping
-for your country and currency. It is not a crawl of the entire internet, and cheaper
-sellers that Google does not index will not appear.
+**What "6 cheapest" means here:** the 6 cheapest offers returned by Google Shopping
+for your country and currency, plus Amazon offers when the SerpApi provider is used.
+It is not a crawl of the entire internet, and cheaper sellers that neither Google nor
+Amazon lists will not appear.
+
+With SerpApi, Amazon is a second source. Its offers are merged and de-duplicated with
+the Google Shopping offers, and the whole list is sorted by price. Because Amazon can be
+more expensive than the six cheapest Google offers, one Amazon offer is always kept in
+the list when Amazon sells the product, so you can compare it directly. A few offers
+per shop are shown at most, which keeps the list from being six links to the same store.
 
 ### What happens when you hit the free limits
 
@@ -103,6 +110,11 @@ root and turns every file in `api/` into a serverless endpoint.
 100 free searches/month. Use it by setting `SEARCH_PROVIDER=serpapi` and
 `SERPAPI_API_KEY` instead of the Serper variables.
 
+With SerpApi, the app also queries **Amazon** (`engine=amazon`) for countries that have
+an Amazon storefront, and merges those offers with Google Shopping. That uses a second
+SerpApi search per uncached product search: 100 free searches ≈ 50 product searches.
+The server caches results for 15 minutes and the phone for 30, so repeats are free.
+
 ### 3c. Free local testing (optional)
 
 If you have Node.js installed:
@@ -152,7 +164,7 @@ You can also just deploy first (below) and test on the live URL.
    | `SEARCH_PROVIDER` | `serper` |
    | `SERPER_API_KEY` | your Serper key |
 
-   Optional: `GEMINI_MODEL` = `gemini-2.5-flash`.
+   Optional: `GEMINI_MODEL` = `gemini-3.5-flash-lite`.
 
 5. Click **Deploy** and wait about a minute.
 6. Open the URL Vercel gives you, then open **`/api/health`** on that same domain.
@@ -201,7 +213,7 @@ not work (no camera, no API calls).
 4. **Compression:** a 5 MB photo still uploads quickly (it is resized to 1024 px JPEG).
 5. **Identify:** a clear product photo returns brand/model and a confidence score.
 6. **Edit:** change the product name; the search uses the edited text.
-7. **Results:** three cards appear, sorted cheapest first, with a "Lowest price" badge.
+7. **Results:** six cards appear, sorted cheapest first, with a "Lowest price" badge.
 8. **Links:** tapping a card opens the shop in a new tab.
 9. **Currency:** Settings → Country `United States` → currency becomes USD; search again.
 10. **Cache:** search the same thing twice; the second is instant ("cached result").
@@ -215,7 +227,7 @@ not work (no camera, no API calls).
 | Problem | Fix |
 |---|---|
 | "The server is missing GEMINI_API_KEY…" | Add the variable in Vercel → Settings → Environment Variables, then **Redeploy**. |
-| "The image service rejected the request" | Key is wrong/expired, or the model name is unavailable to your key. Try `GEMINI_MODEL=gemini-2.5-flash`. |
+| "The image service rejected the request" | Key is wrong/expired, or the model name is unavailable to your key. Try `GEMINI_MODEL=gemini-3.5-flash-lite`. |
 | "The free Gemini limit has been reached" | Wait for the daily reset, use a different Google account/project, or enable billing. |
 | "The free shopping-search credits are used up" | Serper's 2,500 credits are one-time. Create a new Serper account or switch to SerpApi (`SEARCH_PROVIDER=serpapi` + `SERPAPI_API_KEY`). |
 | No prices found | Add the model number ("boAt Rockerz 450"), try the English name, or change Country in Settings. Some niche products have no shopping offers. |
@@ -240,7 +252,8 @@ not work (no camera, no API calls).
   offers, not a guarantee.
 - **Quota:** Gemini's free tier is small (requests per minute and per day) and Google
   can change it. Serper's credits do not refill. SerpApi renews monthly but gives only
-  100 searches. The app caches to stretch these limits.
+  100 searches, and searching Amazon as a second source uses 2 searches per uncached
+  product. The app caches to stretch these limits.
 - **Privacy:** photos are compressed in the browser and sent to Google's Gemini API
   for recognition. This app does not store them. On the free tier, Google may use
   inputs to improve its products — do not photograph sensitive documents.

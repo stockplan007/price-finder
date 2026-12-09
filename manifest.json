@@ -1,7 +1,7 @@
 {
   "name": "Price Finder — Snap & Compare",
   "short_name": "Price Finder",
-  "description": "Take a photo of a product and find the 3 cheapest prices online.",
+  "description": "Take a photo of a product and find the 6 cheapest prices online.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
